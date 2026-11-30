@@ -22,6 +22,9 @@ class Metrics:
     false_positives: int = 0
     false_negatives: int = 0
     messages: int = 0
+    injected_spikes: int = 0
+    observed_spikes: int = 0
+    flagged_spikes: int = 0
     lead_times_hours: list[float] = field(default_factory=list)
     detection_delays_minutes: list[float] = field(default_factory=list)
 
@@ -74,6 +77,8 @@ def evaluate(signals: list[AssetSignal], config: AlgorithmConfig | None = None, 
         anomalies = trained.model.predict(samples) == -1
         threshold_flags = (samples[:, 0] > 70) | (samples[:, 1] > 11) | (samples[:, 3] > 4.5)
         for policy, metrics in totals.items():
+            spike_minutes = set(signal.injected_spike_minutes)
+            metrics.injected_spikes += len(spike_minutes)
             alerts = []
             streak = 0
             smooth = None
@@ -83,6 +88,10 @@ def evaluate(signals: list[AssetSignal], config: AlgorithmConfig | None = None, 
                 flagged = bool(threshold_flags[offset]) if policy == Policy.THRESHOLD else (
                     health[offset] < config.health_alert or bool(anomalies[offset])
                 )
+                # Labels are used only to score observations, never as detector inputs.
+                if CALIBRATION_MINUTES + offset in spike_minutes:
+                    metrics.observed_spikes += 1
+                    metrics.flagged_spikes += int(flagged)
                 streak = streak + 1 if flagged else 0
                 # Count all qualifying sample times for scoring. UI alert latching is separate.
                 if streak >= config.persistence:
@@ -125,8 +134,9 @@ def summarize(results: list[dict]) -> dict:
         pooled = Metrics(policy.value)
         reports = [r[policy.value] for r in results]
         for report in reports:
-            for name in ("true_positives", "false_positives", "false_negatives", "messages"):
-                setattr(pooled, name, getattr(pooled, name) + report[name])
+            for name in ("true_positives", "false_positives", "false_negatives", "messages",
+                         "injected_spikes", "observed_spikes", "flagged_spikes"):
+                setattr(pooled, name, getattr(pooled, name) + report.get(name, 0))
             pooled.lead_times_hours.extend(report["lead_times_hours"])
             pooled.detection_delays_minutes.extend(report.get("detection_delays_minutes", []))
         value = pooled.report()
@@ -137,5 +147,40 @@ def summarize(results: list[dict]) -> dict:
                      communication_reduction_percent=float(np.mean(savings)),
                      sd_communication_reduction=float(np.std(savings, ddof=1)) if len(savings) > 1 else None,
                      sd_lead_hours=float(np.std(pooled.lead_times_hours, ddof=1)) if len(pooled.lead_times_hours) > 1 else None)
+        value['confidence_intervals'] = confidence_intervals(reports)
         summary[policy.value] = value
     return summary
+
+
+def confidence_intervals(reports: list[dict]) -> dict:
+    """95% percentile cluster bootstrap: resample independent seed runs, not assets."""
+    result = {'method': 'seed_cluster_percentile_bootstrap', 'level': 0.95,
+              'resamples': 2000, 'seed': 0, 'independent_runs': len(reports), 'metrics': {}}
+    names = ('precision', 'recall', 'f1', 'mean_messages', 'communication_reduction_percent',
+             'mean_lead_hours', 'mean_detection_delay_minutes')
+    if len(reports) < 2:
+        result['metrics'] = dict.fromkeys(names)
+        return result
+    indices = np.random.default_rng(0).integers(0, len(reports), size=(2000, len(reports)))
+
+    def sums(name):
+        return np.asarray([r[name] for r in reports], dtype=float)[indices].sum(axis=1)
+
+    def ratio(numerator, denominator):
+        return np.divide(numerator, denominator, out=np.full(2000, np.nan), where=denominator > 0)
+
+    tp, fp, fn = (sums(n) for n in ('true_positives', 'false_positives', 'false_negatives'))
+    samples = {'precision': ratio(tp, tp + fp), 'recall': ratio(tp, tp + fn),
+               'f1': ratio(2 * tp, 2 * tp + fp + fn), 'mean_messages': sums('messages') / len(reports),
+               'communication_reduction_percent': sums('communication_reduction_percent') / len(reports)}
+    for name, field in [('mean_lead_hours', 'lead_times_hours'),
+                        ('mean_detection_delay_minutes', 'detection_delays_minutes')]:
+        totals = np.asarray([sum(r.get(field, [])) for r in reports])[indices].sum(axis=1)
+        counts = np.asarray([len(r.get(field, [])) for r in reports])[indices].sum(axis=1)
+        samples[name] = ratio(totals, counts)
+    for name, values in samples.items():
+        valid = values[np.isfinite(values)]
+        result['metrics'][name] = ({'lower': float(np.quantile(valid, .025)),
+                                    'upper': float(np.quantile(valid, .975)),
+                                    'valid_resamples': len(valid)} if len(valid) else None)
+    return result

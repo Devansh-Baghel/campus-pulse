@@ -28,6 +28,7 @@ def cohort(case: str, seed: int):
             for start, end in zip(bins[:-1], bins[1:]):
                 onset = int(rng.integers(start, end - 60))
                 apply_fault(signal.values, Fault(Scenario.TRANSIENT, onset))
+                signal.injected_spike_minutes.append(onset)
         else:
             kind = {"TC4": Scenario.MODERATE, "TC5": Scenario.SEVERE, "TC6": Scenario.LOAD}[case]
             signal.fault = Fault(kind, int(rng.integers(3 * 1440, 10 * 1440)))

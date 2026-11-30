@@ -1,10 +1,10 @@
-﻿# Campus Infrastructure Health Platform
+# Campus Infrastructure Health Platform
 
-A local simulation, Digital Twin dashboard and research environment for the supplied AIoT campus infrastructure report and IEEE paper. Sensor data is simulated; hardware integration is future work.
+A local simulation, Digital Twin dashboard and research environment for the supplied AIoT campus infrastructure report and IEEE paper. The dashboard models PCs and touchscreen boards. Sensor data is simulated; hardware integration is future work.
 
 ## Screenshots
 
-These views show a 20-asset simulation after a severe fault was injected into one motor. All readings are simulated.
+These historical screenshots predate the switch to PCs and touchscreen boards and retain the earlier asset labels. All readings are simulated.
 
 **Campus overview**
 
@@ -42,9 +42,9 @@ $env:DATABASE_URL = 'postgresql+psycopg://campus:password@127.0.0.1:5432/campus'
 uv run uvicorn services.api.app.main:app --host 127.0.0.1 --port 8000
 ```
 
-For a local Docker PostgreSQL instance, run docker compose -f infrastructure/postgres.compose.yaml up -d, then use postgresql+psycopg://campus:campus@127.0.0.1:5432/campus as the URL. The named volume persists data. These credentials are for local development only; the Compose setup has not been verified in this environment.
+For a local Docker PostgreSQL instance, run docker compose -f infrastructure/postgres.compose.yaml up -d, then use postgresql+psycopg://campus:campus@127.0.0.1:5432/campus as the URL. The named volume persists data. These credentials are for local development only. The Compose configuration was verified using an isolated project and disposable volume; see [verification](project-status/VERIFICATION.md).
 
-Migrations run automatically at startup. Run a single API worker: playback and experiment execution are coordinated in process. The application has no authentication and is intended for local development, not public exposure. A restart recovers the latest session and its history, but playback remains paused; interrupted experiment jobs retain completed results and must be started again.
+Migrations run automatically at startup. Run a single API worker: playback and experiment execution are coordinated in process. The application defaults to local access without authentication. Optional viewer/operator tokens and alert webhooks are described in [operations](docs/operations.md); public deployment still requires additional hardening. A restart recovers the latest session and its history, but playback remains paused; interrupted experiment jobs retain completed results and can be resumed when their engine and dependency fingerprints match.
 
 ## Demo
 
@@ -72,7 +72,7 @@ uv run campus benchmark --seeds (1..30) --output output/benchmark-30.json
 uv run python -m scripts.run_scenarios --seeds (31..60) --output output/scenarios-30.json
 ```
 
-The scenario script checkpoints after each cohort and refuses to overwrite an existing output file; partial output is preserved if interrupted, but it cannot resume automatically. The API-only container configuration has not been verified locally. Notification delivery, physical telemetry and authentication are not implemented.
+The scenario script checkpoints after each cohort and refuses to overwrite an existing output file. Add `--resume` with the same ordered seeds and output path to continue a compatible partial checkpoint. Archive outputs with `uv run python scripts/archive_results.py output/benchmark-30.json output/scenarios-30.json --output output/research-archive.zip`; existing archives are never overwritten. Physical telemetry and multi-worker execution remain unimplemented. See [operations](docs/operations.md) for optional authentication, durable events, and webhook delivery.
 
 ## Repository guide
 

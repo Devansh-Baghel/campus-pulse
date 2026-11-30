@@ -1,7 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event, Lock
 
-from engine.contracts import AlgorithmConfig
+from engine.checkpoints import completed_units, new_result
 from engine.evaluation import evaluate, summarize
 from engine.scenarios import SCENARIOS, cohort
 from engine.simulator import generate
@@ -26,14 +26,36 @@ class ExperimentRunner:
             self.pool.submit(self.run, key, request)
             return key
 
-    def run(self, key, request):
-        result = {"kind": "computed_simulation", "simulator_version": "0.2.0", "exact_paper_reproduction": False,
-                  "algorithm": AlgorithmConfig().model_dump(mode="json"), "runs": [], "summary": {}}
+    def resume(self, key):
+        with self.lock:
+            if self.active_id is not None:
+                raise ValueError("An experiment is already running")
+            jobs = self.repo.experiments(key)
+            if not jobs:
+                raise KeyError("Experiment not found")
+            job = jobs[0]
+            if job['status'] not in ('interrupted', 'cancelled', 'failed'):
+                raise ValueError("Only interrupted, cancelled or failed experiments can resume")
+            request = job['request']
+            cases = list(SCENARIOS) if request['kind'] == 'scenarios' else ['study']
+            result = job['result'] or new_result()
+            completed_units(result, request['seeds'], cases)
+            self.repo.update_experiment(key, status='queued', error=None)
+            self.active_id = key
+            self.cancel_event.clear()
+            self.pool.submit(self.run, key, request, result)
+            return key
+
+    def run(self, key, request, result=None):
+        result = result if result is not None else new_result()
         try:
             self.repo.update_experiment(key, status="running")
             cases = list(SCENARIOS) if request["kind"] == "scenarios" else ["study"]
+            completed = completed_units(result, request['seeds'], cases)
             for seed in request["seeds"]:
                 for case in cases:
+                    if (seed, case) in completed:
+                        continue
                     if self.cancel_event.is_set():
                         raise InterruptedError()
                     signals = generate(seed) if case == "study" else cohort(case, seed)

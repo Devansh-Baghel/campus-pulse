@@ -3,7 +3,8 @@
 This folder tracks implemented functionality, remaining development, and validation work. Updated 1 December 2026.
 
 - [Implemented features](IMPLEMENTED.md): functionality present in the project.
-- [TODO checklist](TODO.md): outstanding checks, missing features, and future extensions.
+- [TODO checklist](TODO.md): completed work and outstanding checks, research, and extensions.
+- [Verification evidence](VERIFICATION.md): automated checks, browser walkthrough, and research diagnostics.
 
 Checked implementation items mean the feature exists; they do not establish production readiness or hardware validation. Unchecked TODO items remain open. Update these lists as work is completed and record the relevant verification evidence.
 

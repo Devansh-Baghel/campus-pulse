@@ -60,6 +60,18 @@ class ExperimentRow(Base):
     error: Mapped[str | None] = mapped_column(String(1000), nullable=True)
 
 
+class EventRow(Base):
+    __tablename__ = 'event_log'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[str] = mapped_column(ForeignKey('monitoring_sessions.id'), index=True)
+    created_at: Mapped[str] = mapped_column(String(40))
+    kind: Mapped[str] = mapped_column(String(40))
+    payload: Mapped[dict] = mapped_column(JSON)
+    notified: Mapped[bool] = mapped_column(Boolean, default=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+
 def database_url() -> str:
     return os.environ.get("DATABASE_URL", "sqlite:///data/campus.db")
 
