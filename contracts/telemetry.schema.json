@@ -1,0 +1,93 @@
+{
+  "$defs": {
+    "Readings": {
+      "additionalProperties": false,
+      "properties": {
+        "temperature_c": {
+          "title": "Temperature C",
+          "type": "number"
+        },
+        "current_a": {
+          "minimum": 0,
+          "title": "Current A",
+          "type": "number"
+        },
+        "voltage_v": {
+          "minimum": 0,
+          "title": "Voltage V",
+          "type": "number"
+        },
+        "vibration_mm_s": {
+          "minimum": 0,
+          "title": "Vibration Mm S",
+          "type": "number"
+        },
+        "power_w": {
+          "minimum": 0,
+          "title": "Power W",
+          "type": "number"
+        },
+        "occupied": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Occupied"
+        }
+      },
+      "required": [
+        "temperature_c",
+        "current_a",
+        "voltage_v",
+        "vibration_mm_s",
+        "power_w"
+      ],
+      "title": "Readings",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "asset_id": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Asset Id",
+      "type": "string"
+    },
+    "timestamp": {
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    },
+    "source": {
+      "enum": [
+        "simulator",
+        "gateway"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "readings": {
+      "$ref": "#/$defs/Readings"
+    }
+  },
+  "required": [
+    "asset_id",
+    "timestamp",
+    "source",
+    "readings"
+  ],
+  "title": "Telemetry",
+  "type": "object"
+}

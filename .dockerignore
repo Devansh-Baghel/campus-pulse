@@ -1,0 +1,6 @@
+.venv
+tmp
+output
+.git
+*.pdf
+node_modules

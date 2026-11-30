@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+tmp/
+output/
+.env
+node_modules/
+.next/
+data/
+*.tsbuildinfo
+!.env.example
