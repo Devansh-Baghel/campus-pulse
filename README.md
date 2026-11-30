@@ -2,6 +2,22 @@
 
 A local simulation, Digital Twin dashboard and research environment for the supplied AIoT campus infrastructure report and IEEE paper. Sensor data is simulated; hardware integration is future work.
 
+## Screenshots
+
+These views show a 20-asset simulation after a severe fault was injected into one motor. All readings are simulated.
+
+**Campus overview**
+
+![Campus overview with asset health and a simulated fault](docs/screenshots/overview.png)
+
+**Digital Twin**
+
+![Motor Digital Twin with sensor readings, health history, and health contributions](docs/screenshots/asset-detail.png)
+
+**Simulation lab**
+
+![Simulation playback and fault injection controls](docs/screenshots/simulation-lab.png)
+
 ## Run locally
 
 Install Python 3.12+, [uv](https://docs.astral.sh/uv/getting-started/installation/) and Node.js 20.9 or newer. From the repository root in PowerShell:
