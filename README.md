@@ -81,4 +81,5 @@ The scenario script checkpoints after each cohort and refuses to overwrite an ex
 - `apps/web/`: connected Next.js dashboard.
 - `tests/`: engine, API and persistence checks.
 - `docs/`: architecture, research assumptions and team roadmap.
+- `project-status/`: [implemented features and TODO checklists](project-status/README.md).
 - `contracts/`: generated telemetry schema and OpenAPI snapshot.
