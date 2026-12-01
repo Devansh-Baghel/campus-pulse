@@ -1,5 +1,5 @@
 """Seeded one-minute ground truth. See docs/research-spec.md for assumptions."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import StrEnum
 
@@ -38,6 +38,7 @@ class AssetSignal:
     asset: Asset
     values: np.ndarray
     fault: Fault | None
+    injected_spike_minutes: list[int] = field(default_factory=list)
 
     @property
     def offline_at(self) -> int:
@@ -76,8 +77,9 @@ def generate(seed: int = 1, assets: int = 20, faulty: int = 8,
             fault = Fault(Scenario.GRADUAL, int(rng.uniform(3 * 1440, 10 * 1440)),
                           int(rng.uniform(36 * 60, 96 * 60)))
             apply_fault(values, fault)
-        kind = "motor" if index % 2 == 0 else "pump"
-        asset = Asset(id=f"{kind}-{index + 1:03d}", name=f"{kind.title()} {index + 1:03d}",
+        kind = "pc" if index % 2 == 0 else "touchscreen_board"
+        label = "PC" if kind == "pc" else "Touchscreen Board"
+        asset = Asset(id=f"{kind.replace('_', '-')}-{index + 1:03d}", name=f"{label} {index + 1:03d}",
                       equipment_type=kind, location=f"Block {chr(65 + index % 4)}")
         signals.append(AssetSignal(asset, values, fault))
     return signals

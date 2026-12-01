@@ -1,13 +1,13 @@
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from uuid import uuid4
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import select, update
+from sqlalchemy import select, update, or_
 from sqlalchemy.orm import Session
 
-from services.api.app.database import AlertRow, ExperimentRow, ReadingRow, SessionRow, TwinRow, connect
+from services.api.app.database import AlertRow, EventRow, ExperimentRow, ReadingRow, SessionRow, TwinRow, connect
 from services.api.app.session import SimulationSession
 
 
@@ -63,9 +63,28 @@ class Repository:
                     if db.get(AlertRow, (session_id, alert.id)) is None:
                         db.add(AlertRow(session_id=session_id, id=alert.id, payload=alert.model_dump(mode="json"),
                                         status="open", note=""))
+                        db.add(EventRow(session_id=session_id, created_at=now(), kind='alert.created',
+                                        payload=alert.model_dump(mode='json')))
             db.add_all([ReadingRow(session_id=session_id, asset_id=obs.telemetry.asset_id, minute=minute,
                                    observation=obs.model_dump(mode="json")) for minute, obs in simulation.pending])
+            db.add(EventRow(session_id=session_id, created_at=now(), kind='session.created' if new else 'session.updated',
+                            payload={'minute': simulation.minute}))
         simulation.pending.clear()
+
+    def activate(self, session_id: str):
+        """Restore successfully before atomically changing the active session."""
+        with Session(self.engine) as db, db.begin():
+            row = db.get(SessionRow, session_id)
+            if row is None:
+                raise KeyError("Session not found")
+            twins = db.scalars(select(TwinRow).where(TwinRow.session_id == session_id)).all()
+            simulation = SimulationSession.restore(row.checkpoint, [
+                {"asset_id": t.asset_id, "runtime": t.runtime, "snapshot": t.snapshot} for t in twins
+            ])
+            db.execute(update(SessionRow).values(active=False).where(SessionRow.active.is_(True)))
+            row.active = True
+            db.add(EventRow(session_id=session_id, created_at=now(), kind='session.activated', payload={}))
+        return simulation
 
     def snapshots(self, session_id: str):
         with Session(self.engine) as db:
@@ -108,7 +127,35 @@ class Repository:
                 alert.status = "resolved"
             if note:
                 alert.note = note
+            db.add(EventRow(session_id=session_id, created_at=now(), kind=f'alert.{alert.status}',
+                            payload=self.alert_dict(alert)))
             return self.alert_dict(alert)
+
+    @staticmethod
+    def event_dict(row):
+        return {'id': row.id, 'session_id': row.session_id, 'created_at': row.created_at,
+                'type': row.kind, 'payload': row.payload}
+
+    def events(self, after: int, limit: int):
+        with Session(self.engine) as db:
+            rows = db.scalars(select(EventRow).where(EventRow.id > after).order_by(EventRow.id).limit(limit)).all()
+            return {'items': [self.event_dict(row) for row in rows],
+                    'next_after': rows[-1].id if rows else after}
+
+    def pending_notification(self):
+        with Session(self.engine) as db:
+            row = db.scalar(select(EventRow).where(EventRow.kind == 'alert.created', EventRow.notified.is_(False),
+                            or_(EventRow.next_attempt.is_(None), EventRow.next_attempt <= now()))
+                            .order_by(EventRow.id).limit(1))
+            return self.event_dict(row) if row else None
+
+    def notification_attempt(self, event_id: int, delivered: bool):
+        with Session(self.engine) as db, db.begin():
+            row = db.get(EventRow, event_id)
+            row.attempts += 1
+            row.notified = delivered
+            row.next_attempt = None if delivered else (datetime.now(timezone.utc) + timedelta(
+                seconds=min(3600, 2 ** min(row.attempts, 12)))).isoformat()
 
     def sessions(self):
         with Session(self.engine) as db:
@@ -140,4 +187,4 @@ class Repository:
     def interrupt_experiments(self):
         with Session(self.engine) as db, db.begin():
             db.execute(update(ExperimentRow).where(ExperimentRow.status.in_(["running", "queued"])).values(
-                status="interrupted", error="Server stopped before completion; completed runs are retained. Start a new job to rerun."))
+                status="interrupted", error="Server stopped before completion; resume this job to continue unfinished units."))

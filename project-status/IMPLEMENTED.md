@@ -48,3 +48,17 @@ These features exist in the local simulation platform. All sensor readings and r
 - [x] Frontend typecheck and production build commands.
 
 See [the status overview](README.md) for the latest checks and [TODO](TODO.md) for remaining work.
+
+## Added software capabilities
+
+- [x] Reopen stored monitoring sessions from Configuration, preserving history and pausing playback.
+- [x] Resume compatible interrupted, cancelled, or failed experiment jobs from the dashboard or API.
+- [x] Resume partial CLI scenario output with matching engine/dependency provenance.
+- [x] Individual TC3 injected/observed/flagged spike counters.
+- [x] Seed-cluster bootstrap confidence intervals in research summaries.
+- [x] Exclusive research archive creation with hashes and environment manifests.
+- [x] Optional viewer/operator bearer-token access control for HTTP and WebSockets.
+- [x] Transactional monitoring-event log with cursor pagination.
+- [x] Opt-in alert webhook outbox with persistent retries; external provider delivery is not yet verified.
+
+See [verification evidence](VERIFICATION.md) for test results and remaining limits.

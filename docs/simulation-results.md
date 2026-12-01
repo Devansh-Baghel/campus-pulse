@@ -1,4 +1,4 @@
-﻿# Simulation results and review
+# Simulation results and review
 
 These are computed simulations, not physical measurements or an exact reproduction of the source papers. Main-study seeds 1–30 use 20 assets per run, with eight gradual faults. Scenario seeds 31–60 use 30 assets per case (15 for TC3). The JSON outputs and environment/source hashes are in `output/benchmark-30.json`, `output/scenarios-30.json` and `output/run-manifest.json`; `output/` is ignored by Git, so preserve these files separately when sharing or archiving the results.
 
@@ -27,4 +27,4 @@ Each count pools 30 independently seeded cohorts. A false positive is an asset-r
 
 TC4 and TC5 detection delays average only detected assets; misses are reported separately. The two AI policies also produced pre-onset false positives in some fault cases, visible in the JSON. A single scenario's result is not a confidence interval or a hardware validation. Do not compare these pooled 30-seed counts directly to a single 30-asset published cohort as if they were the same sample.
 
-The evaluator does not record whether every injected TC3 spike was individually flagged. This, the report's ambiguous TC2 cohort description, the TC4 threshold misses and the unknown original simulator and scoring code need review with the research team before making replication claims. The current static model should be evaluated separately against operating-mode changes before any real deployment.
+The historical outputs above did not record whether every injected TC3 spike was individually flagged. New runs now include injected/observed/flagged counters; see the separate [seed-31 diagnostic](../project-status/VERIFICATION.md). This, the report's ambiguous TC2 cohort description, the TC4 threshold misses and the unknown original simulator and scoring code need review with the research team before making replication claims. The current static model should be evaluated separately against operating-mode changes before any real deployment.

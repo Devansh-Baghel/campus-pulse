@@ -42,7 +42,7 @@ class Telemetry(Contract):
 class Asset(Contract):
     id: str
     name: str
-    equipment_type: Literal["motor", "pump"]
+    equipment_type: Literal["pc", "touchscreen_board"]
     location: str
 
 

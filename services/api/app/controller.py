@@ -47,6 +47,14 @@ class Controller:
                     "revision": self.revision, "unresolved_alerts": sum(a["status"] != "resolved" for a in alerts),
                     "storage": self.repo.engine.dialect.name, "playback_error": self.error}
 
+    def activate(self, session_id: str):
+        with self.lock:
+            simulation = self.repo.activate(session_id)
+            self.session_id, self.simulation = session_id, simulation
+            self.running, self.error = False, None
+            self.revision += 1
+            return self.status()
+
     def advance(self, minutes: int, playback=False):
         with self.lock:
             self.current()

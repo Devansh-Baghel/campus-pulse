@@ -69,7 +69,7 @@ class SimulationSession:
 
     @classmethod
     def restore(cls, checkpoint: dict, twins: list[dict]) -> "SimulationSession":
-        from engine.contracts import Alert, Observation
+        from engine.contracts import Alert, Asset, Observation
 
         if checkpoint["version"] != 1:
             raise ValueError("unsupported simulation checkpoint version")
@@ -80,6 +80,8 @@ class SimulationSession:
             result.signals[key].fault = fault
         for record in twins:
             target = result.twins[record["asset_id"]]
+            target.asset = Asset(**record['snapshot']['asset'])
+            result.signals[record['asset_id']].asset = target.asset
             state = record["runtime"]
             target.monitor.smoothed_risk = state["smoothed_risk"]
             target.monitor.streak = state["streak"]
